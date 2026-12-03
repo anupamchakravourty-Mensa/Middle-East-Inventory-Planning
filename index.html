@@ -102,6 +102,24 @@ code{background:rgba(125,125,125,.12);padding:1px 5px;border-radius:4px;font-siz
 .exrow .chev{display:inline-block;transition:transform .18s;color:var(--muted)}
 .exrow.open .chev{transform:rotate(90deg)}
 .split{font-size:11px;color:var(--muted)}
+/* Command Centre + Checklist */
+.cc-group{margin-bottom:20px}
+.cc-group h3{font-size:12px;margin:0 0 10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.cc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.cc-link{display:block;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;text-decoration:none;color:var(--ink);transition:border-color .15s,transform .15s}
+.cc-link:hover{border-color:var(--accent);transform:translateY(-2px)}
+.cc-link.dis{opacity:.45;pointer-events:none}
+.cc-link .lt{font-weight:600;font-size:13px}
+.cc-link .ld{font-size:11px;color:var(--muted);margin-top:2px}
+.ckl-cols{display:grid;grid-template-columns:2fr 1fr;gap:18px}
+@media(max-width:860px){.ckl-cols{grid-template-columns:1fr}}
+.ckl-sec{margin-bottom:14px}
+.ckl-sec h4{font-size:13px;margin:0 0 6px}
+.ckrow{display:flex;align-items:flex-start;gap:9px;padding:4px 0;font-size:13px;cursor:pointer}
+.ckrow input{margin-top:3px}
+.ckrow.done label{color:var(--muted);text-decoration:line-through}
+.ckbar{height:8px;border-radius:5px;background:var(--line);overflow:hidden;margin:4px 0 14px}
+.ckbar>span{display:block;height:100%;background:var(--good);transition:width .2s}
 </style>
 </head>
 <body>
@@ -119,7 +137,53 @@ const ENDPOINT = "https://script.google.com/macros/s/AKfycbz8wbFeHsDVQIXCk_2QSBu
 let DATA=null, FILT={brand:"",geo:"",status:"",channel:"",q:"",stage:"",delay:""}, TAB="home", SORT={key:null,dir:-1}, OPEN={};
 const num=n=>(n==null||n==="")?"—":(typeof n==="number"?n.toLocaleString(undefined,{maximumFractionDigits:1}):n);
 const esc=s=>(s==null?"":String(s)).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const TABS=[["home","Home"],["production","Production"],["dispatch","Dispatch & Movement"],["replen","Channel Replenishment"],["sku","SKU Analysis & Projection"],["overstock","Overstock"],["stockout","Stockout vs Arrivals"]];
+const TABS=[["home","Home"],["production","Production"],["dispatch","Dispatch & Movement"],["replen","Channel Replenishment"],["sku","SKU Analysis & Projection"],["overstock","Overstock"],["stockout","Stockout vs Arrivals"],["command","Command Centre"],["checklist","Task Checklist"]];
+const S=id=>"https://docs.google.com/spreadsheets/d/"+id+"/edit";
+const LINKS=[
+  {g:"Live dashboard",items:[
+    {t:"Control Tower (this dashboard)",u:"https://me-inventory-planning.vercel.app",d:"FILL: your live .vercel.app URL",fill:1},
+  ]},
+  {g:"Planning brain (sole source)",items:[
+    {t:"SKU Analysis & Planning",u:S("1RzcmmxXSDxD2WiFHX5my-Yq359iCXw7DJc3-tXkeR1U"),d:"Channel_Analysis + Country_Production — the planner"},
+    {t:"Requirement Engine",u:S("1Uz68u0FuPkMmQVPPFFQ2jjyxROirhOw9hQRvWjnSzFE"),d:"_config IDs + dashboard API host (planning retired)"},
+  ]},
+  {g:"Daily manual trackers",items:[
+    {t:"Production Tracker",u:S("1FbUjASaUHkilYF_f5_EI_0YgG90u-EVOIAKx-1mHLqM"),d:"Factory POs"},
+    {t:"Dispatch & Movement Tracker",u:S("1k-AcHSzewlbvF0XgNaGp4e6-tnBATRJsbK7X3QJRcpE"),d:"Inbound shipments factory → hub / channel"},
+    {t:"Channel Replenishment Tracker",u:S("1dZ74S8mN773bhhsFkmuSs6lZkA9AGeVPTd2HsCy5Km4"),d:"Hub → channel replen workflow"},
+  ]},
+  {g:"Data sources",items:[
+    {t:"SKU Master",u:S("11P3omW72luYrYpy0bIERqkMMpEZyBDL2S8fADhY4XHk"),d:"Identity master — all channel identifiers"},
+    {t:"Stock Ledger",u:S("1EDiQKWMOQunY2SyRInw60jcm_BIfD8nKkYU7p-P9jME"),d:"SOH snapshot (Stock_Snapshot)"},
+    {t:"Sales & DRR",u:S("1zsi3DvWe2nt1902zDlVwIk2IJUoG96wsrEMZrPfo_C0"),d:"DRR engine (DRR_Summary, Monthly_DRR)"},
+    {t:"Inputs (C1 Lead Times)",u:S("1dEWxr49b5NYV7PPuu1_-7dc4Jw7BgwqTW68wnpSJuYQ"),d:"Lead times + constants"},
+  ]},
+  {g:"3rd-party sources (daily copies)",items:[
+    {t:"Master Tracker (source)",u:S("1Wq6CijrwGIm-D3kMofy1WekPAoDyG-NwBQaFVfZKvHo"),d:"3rd-party shipment status"},
+    {t:"Noon PO (source)",u:S("1pPI8D7IqRyRARJAzFjCt90N7-_bC090AkAHu1_RhI9E"),d:"Noon Core/Minutes open POs"},
+    {t:"External PO Tracker (source)",u:S("1S430AU8QRvtQbwNhQ62ggXf-sewReqJHbts7Wo3S-GE"),d:"MP/BH production POs"},
+  ]},
+  {g:"Automation & code",items:[
+    {t:"GitHub — dashboard repo",u:"https://github.com/anupamchakravourty-Mensa/Middle-East-Inventory-Planning",d:"index.html (Control Tower)"},
+    {t:"Vercel — dashboard project",u:"https://vercel.com/anupam-chakravourty-s-projects/me_inventory_planning",d:"deploy on push"},
+    {t:"Apps Script — Master copy",u:"#",d:"FILL: script.google.com project URL",fill:1},
+    {t:"Apps Script — Production copy",u:"#",d:"FILL: script.google.com project URL",fill:1},
+    {t:"Apps Script — Noon PO copy",u:"#",d:"FILL: script.google.com project URL",fill:1},
+  ]},
+  {g:"PDF / report repositories (Drive)",items:[
+    {t:"Replenishment Shipments PDF Repository",u:"#",d:"FILL: Drive folder link",fill:1},
+    {t:"Daily Report Dump",u:"#",d:"FILL: Drive folder link (raw channel exports)",fill:1},
+  ]},
+];
+const CHECKLIST={daily:[
+  {sec:"1 · Auto-copies ran (verify, ~7am triggers)",items:["Master Tracker daily copy","Production PO daily copy","Noon PO daily copy"]},
+  {sec:"2 · Download reports → Daily Report Dump",items:["Amazon UAE — Business Report (sales) + FBA Inventory","Amazon KSA — Business Report (sales) + FBA Inventory","Noon FBN — sales + inventory","Noon Minutes (UAE + KSA) — sales + inventory","Noon Core — sales + PO","Namshi — sales + inventory","FSL — warehouse stock","Boatein — warehouse stock"]},
+  {sec:"3 · Manual tracker updates",items:["Dispatch & Movement — statuses, actual dates, AST, remarks","Production Tracker — PO status, ready overrides","Channel Replenishment — stages, ASN #, PDF links"]},
+  {sec:"4 · Run pipeline (PowerShell, in order)",items:["me_production_pull.py","me_inventory_ingest.py","me_feed_sku_analysis.py","me_dashboard_build.py"]},
+  {sec:"5 · Review & act (Control Tower)",items:["Stockout vs Arrivals — expedite the GAP list","SKU Analysis — raise replen plans for needs","Production — raise POs for produce needs","Dispatch — follow up delayed shipments","B2B flags — ship / nudge Noon POs"]},
+],weekly:[
+  {sec:"Weekly",items:["Re-seed universe if listings changed (--seed)","Review cover targets / growth bets","Overstock review — liquidate / rebalance","Reconcile actuals vs plan (did replens / POs land?)","Lead-time (C1) review if lanes changed","Ingest 2025 LY sales when available (seasonality)"]},
+]};
 
 async function load(){
   document.getElementById("main").innerHTML='<div class="empty">Loading live data…</div>';
@@ -162,32 +226,78 @@ function passG(r){
   if(FILT.geo && r.geo!==FILT.geo) return false;
   if(FILT.channel && r.channel!==FILT.channel) return false;
   if(FILT.status && String(r.status)!==FILT.status) return false;
-  if(FILT.q){const q=FILT.q.toLowerCase(); if(!((r.iid||"").toLowerCase().includes(q)||(r.name||"").toLowerCase().includes(q))) return false;}
+  if(FILT.q){const q=FILT.q.toLowerCase();
+    const hay=((r.iid||"")+" "+(r.name||"")+" "+(r.po_id||"")+" "+(r.replen_id||"")).toLowerCase();
+    if(!hay.includes(q)) return false;}
   return true;
 }
 
+// render() rebuilds the whole chrome (tabs + filters) — used on tab switch / load.
+// renderMain() rebuilds ONLY the content — used on every filter/search keystroke, so the
+// filter inputs keep DOM identity and the cursor never drops.
 function render(){
   document.getElementById("tabs").innerHTML=TABS.map(([k,t])=>`<button class="tab ${k===TAB?'active':''}" data-t="${k}">${t}</button>`).join("");
   const F=document.getElementById("filters");
   const sel=(id,key,opts)=>`<label>${id}<select id="f-${key}"><option value="">All</option>${opts.map(x=>`<option ${FILT[key]===x?'selected':''}>${esc(x)}</option>`).join("")}</select></label>`;
-  const search=`<label style="flex:1;min-width:160px">Search SKU / product<input id="f-q" value="${esc(FILT.q)}" placeholder="BH-0011 or product"/></label>`;
-  if(TAB==="home"){F.innerHTML="";}
+  if(["home","command","checklist"].includes(TAB)){F.innerHTML="";}
   else if(TAB==="dispatch"){
     const b=uniq((DATA.dispatch&&DATA.dispatch.shipments)||[],"Brand");
     F.innerHTML=sel("Brand","brand",b)+sel("Geo","geo",["UAE","KSA","Qatar"])+
-      sel("Status","stage",["Planned","In Pre-Dispatch","Ready to Dispatch","In Transit","Post-Arrival","Arrived","Under GRN","Delivered","RTO"])+
-      sel("Delay","delay",["Delayed","On-time"])+
-      `<label style="flex:1;min-width:160px">Search invoice / SKU / product<input id="f-q" value="${esc(FILT.q)}" placeholder="ROMPBH013 or BH-0011"/></label>`;
+      sel("Status","stage",["Planned","In Pre-Dispatch","Ready to Dispatch","In Transit","Post-Arrival","Delivered","RTO"])+
+      `<label style="flex:1;min-width:170px">Search invoice / SKU / product<input id="f-q" value="${esc(FILT.q)}" placeholder="ROMPBH013 or BH-0011"/></label>`;
   } else {
     const src={production:DATA.production,replen:DATA.replen,sku:DATA.sku_analysis,overstock:DATA.overstock,stockout:DATA.stockout_arrivals}[TAB]||[];
     let f=sel("Brand","brand",uniq(src,"brand"))+sel("Geo","geo",uniq(src,"geo"));
     if(["replen","sku","overstock","stockout"].includes(TAB)) f+=sel("Channel","channel",uniq(src,"channel"));
     if(TAB==="sku") f+=sel("Status","status",["OOS Risk","Low","Healthy","Overstock","No Sales"]);
-    F.innerHTML=f+search;
+    const ph=TAB==="production"?"BH-0011 or PO number":"BH-0011 or product";
+    f+=`<label style="flex:1;min-width:160px">Search SKU / product${TAB==="production"?" / PO":""}<input id="f-q" value="${esc(FILT.q)}" placeholder="${ph}"/></label>`;
+    F.innerHTML=f;
   }
-  const v={home:vHome,production:vProduction,dispatch:vDispatch,replen:vReplen,sku:vSku,overstock:vOverstock,stockout:vStockout}[TAB];
+  wireChrome();
+  renderMain();
+}
+function renderMain(){
+  const v={home:vHome,production:vProduction,dispatch:vDispatch,replen:vReplen,sku:vSku,overstock:vOverstock,stockout:vStockout,command:vCommand,checklist:vChecklist}[TAB];
   document.getElementById("main").innerHTML='<div class="view">'+v()+'</div>';
-  wire();
+  wireMain();
+}
+
+// ---------- COMMAND CENTRE ----------
+function vCommand(){
+  return `<div class="hero"><h2>Command Centre</h2><p>Every sheet, tool and link in the ME inventory architecture. Items marked FILL need a URL pasted in once.</p></div>`+
+  LINKS.map(grp=>`<div class="cc-group"><h3>${esc(grp.g)}</h3><div class="cc-grid">${
+    grp.items.map(it=>`<a class="cc-link ${it.fill?'dis':''}" href="${esc(it.u)}" target="_blank" rel="noopener">
+      <div class="lt">${esc(it.t)}</div><div class="ld">${esc(it.d)}</div></a>`).join("")}</div></div>`).join("");
+}
+
+// ---------- TASK CHECKLIST ----------
+function ckKey(){return "ckl_"+new Date().toISOString().slice(0,10);}
+function ckGet(){try{return JSON.parse(localStorage.getItem(ckKey())||"{}");}catch(e){return {};}}
+function ckSet(o){try{localStorage.setItem(ckKey(),JSON.stringify(o));}catch(e){}}
+function ckBlock(groups,prefix){
+  const st=ckGet();
+  return groups.map((g,gi)=>`<div class="ckl-sec"><h4>${esc(g.sec)}</h4>${
+    g.items.map((it,ii)=>{const id=prefix+gi+"_"+ii, on=!!st[id];
+      return `<label class="ckrow ${on?'done':''}"><input type="checkbox" class="ckitem" data-id="${id}" ${on?'checked':''}/><span>${esc(it)}</span></label>`;}).join("")
+  }</div>`).join("");
+}
+function ckProgress(){
+  const st=ckGet(); let done=0,tot=0;
+  [...CHECKLIST.daily,...CHECKLIST.weekly].forEach((g,gi)=>g.items.forEach((_,ii)=>{tot++;}));
+  Object.values(st).forEach(v=>{if(v)done++;});
+  return {done,tot:tot};
+}
+function vChecklist(){
+  const today=new Date().toISOString().slice(0,10);
+  const p=ckProgress(); const pct=p.tot?Math.round(100*p.done/p.tot):0;
+  return `<div class="hero"><h2>Daily & Weekly Task Checklist</h2><p>Work top to bottom each day. Ticks save in this browser and reset at midnight (today: ${today}).</p></div>
+  <div class="card"><div class="card-h">Progress <span class="cnt" id="ck-prog">${p.done}/${p.tot} done · ${pct}%</span></div>
+    <div style="padding:14px 16px"><div class="ckbar"><span id="ck-bar" style="width:${pct}%"></span></div>
+    <div class="ckl-cols">
+      <div><div class="card-h" style="border:none;padding:0 0 8px">DAILY</div>${ckBlock(CHECKLIST.daily,"d")}</div>
+      <div><div class="card-h" style="border:none;padding:0 0 8px">WEEKLY</div>${ckBlock(CHECKLIST.weekly,"w")}</div>
+    </div></div></div>`;
 }
 
 // ---------- HOME ----------
@@ -220,9 +330,17 @@ function vHome(){
 // ---------- PRODUCTION ----------
 function vProduction(){
   const rows=(DATA.production||[]).filter(passG);
+  const open=rows.filter(r=>(Number(r.net_open)||0)>0 || String(r.status).toLowerCase()==="open");
+  const sum=(a,k)=>a.reduce((t,r)=>t+(Number(r[k])||0),0);
+  const kpis=`<div class="kpis">
+    <div class="kpi"><div class="n">${num(open.length)}</div><div class="l">Open POs</div><div class="s">status Open / net-open > 0</div></div>
+    <div class="kpi"><div class="n">${num(sum(open,'prod_qty'))}</div><div class="l">Σ Prod Qty</div><div class="s">open POs</div></div>
+    <div class="kpi"><div class="n">${num(sum(open,'dispatched'))}</div><div class="l">Σ Dispatched</div><div class="s">open POs</div></div>
+    <div class="kpi warn"><div class="n">${num(sum(open,'net_open'))}</div><div class="l">Σ Net Open</div><div class="s">still to dispatch</div></div>
+  </div>`;
   const cols=[{t:"PO",k:"po_id",l:1},{t:"SKU",k:"iid",l:1},{t:"Product",k:"name",l:1},{t:"Brand",k:"brand",l:1},{t:"Geo",k:"geo",l:1},
     {t:"Prod Qty",k:"prod_qty"},{t:"Dispatched",k:"dispatched"},{t:"Net Open",k:"net_open"},{t:"PO Date",k:"po_date",l:1},{t:"Ready",k:"ready",l:1},{t:"Delay",k:"delay"},{t:"Status",k:"status",l:1}];
-  return `<div class="card"><div class="card-h">Production POs <span class="cnt">${rows.length}</span></div>${tbl(rows,cols,"No production rows.")}</div>`;
+  return kpis+`<div class="card"><div class="card-h">Production POs <span class="cnt">${rows.length}</span></div>${tbl(rows,cols,"No production rows.")}</div>`;
 }
 
 // ---------- CHANNEL REPLENISHMENT ----------
@@ -263,9 +381,8 @@ function vStockout(){
 function modeIcon(m){m=(m||"").toLowerCase();return m.includes("air")?"✈️":m.includes("sea")?"🚢":"";}
 function stCls(s){return "st-"+String(s||"Unknown").replace(/[^A-Za-z]/g,"");}
 function delayCell(s){
-  const flag=s.Delay_Flag||"On-time", cls=flag==="Delayed"?"d-Delayed":"d-Ontime";
-  let sub=""; if(flag==="Delayed"){ if(s.Arrival_Delay>0) sub=`+${s.Arrival_Delay}d late`; else if(s.Days_In_Transit!=null) sub=`${s.Days_In_Transit}d in transit`; }
-  return `<td class="l"><span class="pill ${cls}">${esc(flag)}</span>${sub?` <span class="split">${sub}</span>`:""}</td>`;
+  const d=Number(s.Total_Delay_Days)||0, late=d>0;
+  return `<td class="l"><span class="pill ${late?'d-Delayed':'d-Ontime'}">${late?('+'+d+'d'):'On-time'}</span></td>`;
 }
 function dispShips(){
   let s=((DATA.dispatch&&DATA.dispatch.shipments)||[]).slice(); const q=(FILT.q||"").toLowerCase();
@@ -273,30 +390,46 @@ function dispShips(){
     if(FILT.brand && x.Brand!==FILT.brand) return false;
     if(FILT.geo && x.Geo!==FILT.geo) return false;
     if(FILT.stage && (x.Effective_Status||"")!==FILT.stage) return false;
-    if(FILT.delay && (x.Delay_Flag||"On-time")!==FILT.delay) return false;
     if(q){const inH=(x.Invoice_No||"").toLowerCase().includes(q)||(x.Brand||"").toLowerCase().includes(q)||(x.To_Facility||"").toLowerCase().includes(q);
       const inS=(x.skus||[]).some(k=>(k.Internal_SKU_ID||"").toLowerCase().includes(q)||(k.Product_Name||"").toLowerCase().includes(q));
       if(!inH&&!inS) return false;}
     return true;
   });
 }
-function dirRow(ml,v,delay){let d=""; if(delay!=null&&delay!==""){const n=Number(delay);d=`<span class="${n>0?'late':n<0?'early':''}">${n>0?'+':''}${n}d</span>`;}
-  return `<div class="ml">${ml}</div><div class="mv">${esc(v||"—")}</div><div>${d}</div>`;}
+// milestone ladder — new Dispatch sheet layout. Each: [label, Expected col, Actual col, Delay col].
+const MILES=[
+  ["Export docs","Exp_ExportDocs","Act_ExportDocs","Dly_ExportDocs"],
+  ["Pickup","Exp_Pickup","Act_Pickup","Dly_Pickup"],
+  ["Dispatched","_PlannedReady","Actual_Dispatch_Date",null],
+  ["Arrival","Exp_Arrival","Act_Country_Arrival","Dly_Arrival"],
+  ["Cargo unload / clearance","Exp_CargoUnload","Act_CargoUnload","Dly_CargoUnload"],
+  ["First-round GRN","Exp_FirstGRN","Act_FirstGRN","Dly_FirstGRN"],
+  ["DM inspection","Exp_DMInspection","Act_DMInspection","Dly_DMInspection"],
+  ["Hub live (Final GRN)","Exp_FinalGRN","Act_FinalGRN","Dly_FinalGRN"],
+];
+function mrow(lbl,ev,av,dv){
+  const d=Number(dv)||0;
+  const delay=d>0?`<span class="late">+${d}d</span>`:(d<0?`<span class="early">${d}d</span>`:"");
+  return `<div class="ml">${lbl}</div><div class="mv">Exp ${esc(ev==null||ev===""?"—":ev)} · Act ${esc(av==null||av===""?"—":av)}</div><div>${delay}</div>`;
+}
 function expandDetail(s){
   const sk=(s.skus||[]);
   const skuTbl=sk.length?`<table><thead><tr><th>Internal SKU</th><th>Product</th><th>Brand</th><th style="text-align:right">Qty</th></tr></thead><tbody>${
     sk.map(k=>`<tr><td>${esc(k.Internal_SKU_ID||"—")}</td><td class="name" title="${esc(k.Product_Name)}">${esc(k.Product_Name||"—")}</td><td>${esc(k.Brand||"—")}</td><td style="text-align:right">${num(Number(k.SKU_Qty)||k.SKU_Qty)}</td></tr>`).join("")}</tbody></table>`
     :`<div class="muted">No SKU detail.</div>`;
+  const miles=MILES.map(([lbl,e,a,dl])=>{
+    const ev=s[e],av=s[a];
+    if((ev==null||ev==="")&&(av==null||av==="")) return "";    // hide stages with no dates
+    return mrow(lbl,ev,av,dl?s[dl]:null);
+  }).filter(Boolean).join("");
+  const refs=[s.Ref_Container,s.Ref_HBL].filter(Boolean).join(" · ");
   return `<div class="exp-in">
     <div class="sku-mini"><div class="card-h" style="border:none;padding:0 0 8px">SKU detail <span class="cnt">${sk.length} line${sk.length==1?"":"s"}</span></div>${skuTbl}</div>
-    <div><div class="card-h" style="border:none;padding:0 0 8px">Milestones & delays</div><div class="mile">
-      ${dirRow("Departure","ETD "+esc(s.Manual_ETD||s.ETD||"—")+" · ATD "+esc(s.Manual_ATD||s.ATD||"—"),s.Departure_Delay)}
-      ${dirRow("Arrival","ETA "+esc(s.Manual_ETA||s.ETA||"—")+" · ATA "+esc(s.Manual_ATA||s.ATA||"—"),s.Arrival_Delay)}
-      ${dirRow("Hub live","Final GRN "+esc(s.Manual_GRN_Date||s.Act_FinalGRN||"—"),s.Dly_FinalGRN)}
-      ${dirRow("AST date",s.AST_Date||"—","")}
-      ${dirRow("Refs",[s.Ref_Container,s.Ref_HBL].filter(Boolean).join(" · ")||"—","")}
-      ${s.Manual_Remarks?dirRow("Remarks",s.Manual_Remarks,""):""}
-    </div></div></div>`;
+    <div><div class="card-h" style="border:none;padding:0 0 8px">Milestones & delays</div>
+      <div class="mile">${miles||'<div class="muted">No milestone dates yet.</div>'}</div>
+      ${refs?`<div class="split" style="margin-top:8px">Refs: ${esc(refs)}</div>`:""}
+      ${s.Manual_Remarks?`<div class="split">Remarks: ${esc(s.Manual_Remarks)}</div>`:""}
+    </div></div>`;
 }
 function vDispatch(){
   const dp=DATA.dispatch||{};
@@ -306,11 +439,11 @@ function vDispatch(){
     <div class="kpi"><div class="n">${num(dp.total)}</div><div class="l">ME shipments</div></div>
     <div class="kpi blue"><div class="n">${num(dp.open)}</div><div class="l">Open</div></div>
     <div class="kpi"><div class="n">${num(dp.in_transit)}</div><div class="l">In transit</div></div>
-    <div class="kpi"><div class="n">${num(dp.arrived)}</div><div class="l">Arrived</div></div>
-    <div class="kpi warn"><div class="n">${num(dp.under_grn)}</div><div class="l">Under GRN</div></div>
+    <div class="kpi"><div class="n">${num(dp.arrived)}</div><div class="l">Post-arrival</div></div>
+    <div class="kpi"><div class="n">${num(dp.pre_dispatch)}</div><div class="l">Pre-dispatch</div></div>
     <div class="kpi bad"><div class="n">${num(dp.delayed)}</div><div class="l">Delayed</div></div></div>`;
   const head=`<tr><th class="l">Invoice</th><th class="l">Brand(s)</th><th class="l">To</th><th class="l">Type</th>
-    <th class="l">Geo</th><th class="l">Mode</th><th>Qty</th><th class="l">Status</th><th class="l">ETA</th><th class="l">AST date</th><th class="l">Delay</th></tr>`;
+    <th class="l">Geo</th><th class="l">Mode</th><th>Qty</th><th class="l">Status</th><th class="l">Expected Hub Live</th><th class="l">Delay</th></tr>`;
   const body=rows.length?rows.map(s=>{
     const open=OPEN[s.Invoice_No];
     const main=`<tr class="exrow ${open?'open':''}" data-inv="${esc(s.Invoice_No)}">
@@ -319,22 +452,45 @@ function vDispatch(){
       <td class="l">${esc(s.Geo||"—")}</td><td class="l">${modeIcon(s.Mode)} ${esc(s.Mode||"—")}</td>
       <td>${num(Number(s.Dispatch_Qty)||s.Dispatch_Qty)}</td>
       <td class="l"><span class="st ${stCls(s.Effective_Status)}">${esc(s.Effective_Status||"—")}</span></td>
-      <td class="l">${esc(s.Manual_ETA||s.ETA||"—")}</td><td class="l">${esc(s.AST_Date||"—")}</td>${delayCell(s)}</tr>`;
-    const det=open?`<tr class="exp"><td colspan="11">${expandDetail(s)}</td></tr>`:"";
+      <td class="l">${esc(s.Exp_FinalGRN||"—")}</td>${delayCell(s)}</tr>`;
+    const det=open?`<tr class="exp"><td colspan="10">${expandDetail(s)}</td></tr>`:"";
     return main+det;
-  }).join(""):`<tr><td colspan="11"><div class="empty">No shipments match.</div></td></tr>`;
+  }).join(""):`<tr><td colspan="10"><div class="empty">No shipments match.</div></td></tr>`;
   return kpis+`<div class="card"><div class="card-h">Shipments <span class="cnt">${rows.length} shown · click a row for detail</span></div>
     <div class="tbl-wrap"><table><thead>${head}</thead><tbody>${body}</tbody></table></div></div>`;
 }
 
-function wire(){
+// chrome handlers (tabs, gateway cards, filters) — bound once per full render.
+function wireChrome(){
   document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{TAB=t.dataset.t;SORT={key:null,dir:-1};render();});
   document.querySelectorAll(".gw-card").forEach(c=>c.onclick=()=>{TAB=c.dataset.go;SORT={key:null,dir:-1};window.scrollTo({top:0,behavior:"smooth"});render();});
-  const bind=(id,k)=>{const el=document.getElementById(id);if(el)el.onchange=el.oninput=()=>{FILT[k]=el.value;render();};};
+  const bind=(id,k)=>{const el=document.getElementById(id);if(el)el.onchange=el.oninput=()=>{FILT[k]=el.value;renderMain();};};
   ["brand","geo","status","channel","q","stage","delay"].forEach(k=>bind("f-"+k,k));
+}
+// content handlers (sort, row expand) — bound on every renderMain.
+function wireMain(){
   document.querySelectorAll("th[data-k]").forEach(h=>{if(h.dataset.k)h.onclick=()=>{
-    if(SORT.key===h.dataset.k)SORT.dir*=-1;else{SORT.key=h.dataset.k;SORT.dir=-1;}render();};});
-  document.querySelectorAll(".exrow").forEach(r=>r.onclick=()=>{const inv=r.dataset.inv;OPEN[inv]=!OPEN[inv];render();});
+    if(SORT.key===h.dataset.k)SORT.dir*=-1;else{SORT.key=h.dataset.k;SORT.dir=-1;}renderMain();};});
+  // expand/collapse a shipment row IN PLACE — no re-render, so the scroll position is kept.
+  document.querySelectorAll(".exrow").forEach(r=>r.onclick=()=>{
+    const inv=r.dataset.inv, willOpen=!r.classList.contains("open");
+    r.classList.toggle("open",willOpen); OPEN[inv]=willOpen;
+    const nxt=r.nextElementSibling;
+    if(willOpen){
+      const s=((DATA.dispatch&&DATA.dispatch.shipments)||[]).find(x=>String(x.Invoice_No)===inv)||{};
+      const tr=document.createElement("tr"); tr.className="exp";
+      tr.innerHTML=`<td colspan="10">${expandDetail(s)}</td>`; r.after(tr);
+    } else if(nxt&&nxt.classList.contains("exp")){ nxt.remove(); }
+  });
+  // checklist ticks — save to localStorage, update progress in place (no re-render, no scroll jump)
+  document.querySelectorAll(".ckitem").forEach(cb=>cb.onchange=()=>{
+    const o=ckGet(); o[cb.dataset.id]=cb.checked; ckSet(o);
+    cb.closest(".ckrow").classList.toggle("done",cb.checked);
+    const p=ckProgress(), pct=p.tot?Math.round(100*p.done/p.tot):0;
+    const pe=document.getElementById("ck-prog"), be=document.getElementById("ck-bar");
+    if(pe)pe.textContent=`${p.done}/${p.tot} done · ${pct}%`;
+    if(be)be.style.width=pct+"%";
+  });
 }
 document.getElementById("home-link").onclick=()=>{TAB="home";render();};
 document.getElementById("refresh").onclick=load;
